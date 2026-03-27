@@ -1,0 +1,86 @@
+#include <Servo.h>
+
+#define TRIG 6
+#define ECHO 7
+#define POT A0
+#define LED 3
+
+Servo myServo;
+
+int prevAngle = 90;
+float filtered = 0;
+
+void setup() {
+  Serial.begin(9600);
+
+  myServo.attach(9);
+
+  pinMode(TRIG, OUTPUT);
+  pinMode(ECHO, INPUT);
+
+  pinMode(LED, OUTPUT);
+}
+
+void loop() {
+
+  // -------- ULTRASONIC --------
+  digitalWrite(TRIG, LOW);
+  delayMicroseconds(2);
+  digitalWrite(TRIG, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(TRIG, LOW);
+
+  long duration = pulseIn(ECHO, HIGH);
+  float distance = duration * 0.034 / 2;
+
+  // -------- POTENTIOMETER --------
+  int potValue = analogRead(POT); // 0–1023
+
+  // -------- SENSOR FUSION --------
+  float stability = 0;
+
+  // Clamp distance to useful range (5cm to 25cm)
+if (distance < 5) distance = 5;
+if (distance > 25) distance = 25;
+
+// Map to a smoother control range
+float distEffect = (distance - 15) / 10.0; // centered at 15cm
+
+stability += distEffect * 0.5;
+  stability += (potValue - 512) * 0.002;   // knob effect
+
+  // -------- SMOOTHING --------
+  filtered = 0.6 * filtered + 0.4 * stability;
+
+  // -------- SERVO CONTROL --------
+ int angle = 90 + filtered * 180;
+  angle = constrain(angle, 0, 180);
+
+  myServo.write(angle);
+
+  // -------- LED WHEN MOVING --------
+  static int ledTimer = 0;
+
+if (abs(angle - prevAngle) > 5) {
+  ledTimer = 5; // stay on for a few cycles
+}
+
+if (ledTimer > 0) {
+  digitalWrite(LED, HIGH);
+  ledTimer--;
+} else {
+  digitalWrite(LED, LOW);
+}
+
+  prevAngle = angle;
+
+  // -------- DEBUG --------
+  Serial.print("Dist: ");
+  Serial.print(distance);
+  Serial.print("  Pot: ");
+  Serial.print(potValue);
+  Serial.print("  Angle: ");
+  Serial.println(angle);
+
+  delay(50);
+}
